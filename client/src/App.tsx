@@ -78,6 +78,7 @@ function getInitialRole(): BoardRole {
   const role = params.get("role");
 
   if (
+    role === "owner" ||
     role === "editor" ||
     role === "commenter" ||
     role === "viewer"
@@ -873,6 +874,7 @@ export default function App() {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [showShareDialog, setShowShareDialog] = useState(false);
 
   const [shareRole, setShareRole] =
     useState<ShareRole>("editor");
@@ -910,32 +912,35 @@ export default function App() {
   const shareBoard = async () => {
     if (!boardSession) return;
 
-    const token =
-      shareRole === "editor"
-        ? boardSession.editor_token
-        : shareRole === "commenter"
-          ? boardSession.commenter_token
-          : boardSession.viewer_token;
-
-    if (!token) {
-      setError("The selected role token is unavailable.");
+    if (boardRole !== "owner") {
+      setError("Only the board owner can create an invite link.");
       return;
     }
 
-    const shareUrl = new URL(window.location.href);
-    shareUrl.search = "";
-    shareUrl.searchParams.set("board", boardSession.board_id);
-    shareUrl.searchParams.set("token", token);
-    shareUrl.searchParams.set("role", shareRole);
-
     try {
+      const response = await api.post(
+        `/boards/${boardSession.board_id}/share-link`,
+        { role: shareRole },
+        {
+          headers: {
+            Authorization: `Bearer ${boardSession.owner_token}`,
+          },
+        }
+      );
+
+      const shareUrl = new URL(window.location.href);
+      shareUrl.search = "";
+      shareUrl.searchParams.set("board", boardSession.board_id);
+      shareUrl.searchParams.set("token", response.data.token);
+      shareUrl.searchParams.set("role", shareRole);
+
       await navigator.clipboard.writeText(shareUrl.toString());
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setError("");
     } catch (err) {
-      console.error("Unable to copy the link:", err);
+      console.error("Unable to create or copy the invite link:", err);
       setError(
-        "Unable to copy the link. Check browser clipboard permissions."
+        "Unable to create or copy the invite link. Please try again and check browser clipboard permissions."
       );
     }
   };
@@ -943,28 +948,61 @@ export default function App() {
   if (boardSession) {
     return (
       <div className="relative h-screen w-screen">
-        {boardRole === "owner" && (
-          <div className="absolute right-5 top-5 z-50 flex items-center gap-2 rounded-xl border border-white/10 bg-[#151522] p-2 shadow-lg">
-            <select
-              value={shareRole}
-              onChange={(event) => {
-                setShareRole(event.target.value as ShareRole);
-                setCopied(false);
-                setError("");
-              }}
-              className="rounded-lg border border-white/10 bg-[#222233] px-3 py-2 text-sm text-white outline-none"
-            >
-              <option value="editor">Editor</option>
-              <option value="commenter">Commenter</option>
-              <option value="viewer">Viewer</option>
-            </select>
+        {showShareDialog && boardRole === "owner" && (
+          <div className="absolute inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
+            <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#151522] p-6 text-white shadow-2xl">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Share this board</h2>
+                <button
+                  onClick={() => {
+                    setShowShareDialog(false);
+                    setCopied(false);
+                    setError("");
+                  }}
+                  className="rounded-lg px-3 py-1 text-gray-400 hover:bg-white/10 hover:text-white"
+                  aria-label="Close share dialog"
+                >
+                  ✕
+                </button>
+              </div>
 
-            <button
-              onClick={() => void shareBoard()}
-              className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
-            >
-              {copied ? "Link copied!" : "Copy invite link"}
-            </button>
+              <p className="mb-4 text-sm text-gray-400">
+                Choose what invited collaborators are allowed to do.
+              </p>
+
+              <label className="mb-2 block text-sm font-medium text-gray-200">
+                Permission
+              </label>
+              <select
+                value={shareRole}
+                onChange={(event) => {
+                  setShareRole(event.target.value as ShareRole);
+                  setCopied(false);
+                  setError("");
+                }}
+                className="mb-4 w-full rounded-lg border border-white/10 bg-[#222233] px-3 py-3 text-sm text-white outline-none"
+              >
+                <option value="editor">Editor — can edit the board</option>
+                <option value="commenter">Commenter — can comment</option>
+                <option value="viewer">Viewer — can only view</option>
+              </select>
+
+              <button
+                onClick={() => void shareBoard()}
+                className="w-full rounded-lg bg-violet-600 px-4 py-3 text-sm font-semibold text-white hover:bg-violet-500"
+              >
+                {copied ? "Invite link copied!" : "Copy invite link"}
+              </button>
+
+              {error && (
+                <p className="mt-3 text-sm text-red-300">{error}</p>
+              )}
+              {copied && (
+                <p className="mt-3 text-sm text-green-300">
+                  Share this link with your collaborator. It grants {shareRole} access.
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -1011,6 +1049,11 @@ export default function App() {
           boardId={boardSession.board_id}
           token={boardSession.owner_token}
           role={boardRole}
+          onShare={() => {
+            setShowShareDialog(true);
+            setCopied(false);
+            setError("");
+          }}
         />
 
         {showComments && (

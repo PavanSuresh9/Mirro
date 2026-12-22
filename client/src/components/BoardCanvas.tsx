@@ -60,6 +60,7 @@ type BoardCanvasProps = {
   boardId: string;
   token: string;
   role: BoardRole;
+  onShare: () => void;
 };
 
 type Collaborator = {
@@ -166,6 +167,7 @@ export default function BoardCanvas({
   boardId,
   token,
   role,
+  onShare,
 }: BoardCanvasProps) {
   const canEdit = role === "owner" || role === "editor";
   const currentUser = getCurrentUserIdentity(role);
@@ -912,7 +914,12 @@ export default function BoardCanvas({
             </div>
           </div>
 
-          <button className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm">
+          <button
+            onClick={onShare}
+            disabled={role !== "owner"}
+            title={role === "owner" ? "Share this board" : "Only the board owner can share this board"}
+            className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"
+          >
             <Users size={16} /> Share
           </button>
 

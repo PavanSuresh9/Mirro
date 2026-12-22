@@ -1,0 +1,29 @@
+MIRRO SHARE BUTTON FIX
+
+This patch updates only three source files. It does not replace your .git folder, node_modules, .env files, or other project files.
+
+HOW TO APPLY
+1. Extract this ZIP into the root of your existing Mirro-Render-Ready folder.
+2. When Windows asks, choose Replace the files in the destination. It should replace only these files:
+   - client/src/App.tsx
+   - client/src/components/BoardCanvas.tsx
+   - server/src/index.ts
+3. In PowerShell, from the project root, build the frontend:
+   cd client
+   npm.cmd run build
+4. Build the backend:
+   cd ..\server
+   npm.cmd run build
+5. Return to the project root and push the fix:
+   cd ..
+   git add client/src/App.tsx client/src/components/BoardCanvas.tsx server/src/index.ts
+   git commit -m "Fix board sharing and invite permissions"
+   git push
+
+Render will deploy the new commit automatically if auto-deploy is enabled.
+
+WHAT THIS FIX DOES
+- Correctly recognizes board owners when opening a workspace board.
+- Connects the Share button to a share dialog.
+- Adds a backend endpoint that generates a permission-scoped invite token for editor, commenter, or viewer access.
+- Does not expose secret values.

@@ -263,6 +263,32 @@ function checkBoardAccess(
 }
 
 // =====================================================
+// CREATE ROLE-SCOPED BOARD INVITE LINK
+// =====================================================
+
+app.post(
+  "/api/boards/:boardId/share-link",
+  authenticate,
+  requireRole("owner"),
+  (req, res) => {
+    if (!checkBoardAccess(req, res)) return;
+
+    const role = req.body?.role;
+    if (!["editor", "commenter", "viewer"].includes(role)) {
+      return res.status(400).json({
+        error: "Choose editor, commenter, or viewer access",
+      });
+    }
+
+    const boardId = String(req.params.boardId);
+    return res.status(201).json({
+      token: createToken(boardId, role as Role),
+      role,
+    });
+  }
+);
+
+// =====================================================
 // YJS DOCUMENT ACCESS
 // =====================================================
 
